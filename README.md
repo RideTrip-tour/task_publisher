@@ -11,7 +11,7 @@ task_publisher @ git+ssh:://github.com/RideTrip-tour/task_publisher.git@<commit_
 ```
 
 ## Быстрый старт
-### 1. Создайте коннектор
+### 1. Создать коннектор
 ```python
 from celery import Celery
 from task_publisher import CeleryConnector, BaseTaskPublisher
@@ -21,7 +21,7 @@ celery_app = Celery("my_service", broker="redis://localhost:6379/0")
 # require_request_id=True — коннектор будет падать, если в задаче нет request_id
 connector = CeleryConnector(producer=celery_app, require_request_id=True)
 ```
-### 2. Создайте свой фасад
+### 2. Создать свой фасад
 ```python
 class MyTaskPublisher(BaseTaskPublisher):
     async def generate_pdf(self, request_id: str, payload: dict):
@@ -34,7 +34,7 @@ class MyTaskPublisher(BaseTaskPublisher):
 
 publisher = MyTaskPublisher(connector=connector)
 ```
-### 3. Отправьте задачу
+### 3. Отправить задачу
 ```python
 result = await publisher.generate_pdf(
     request_id="abc-123",
@@ -72,7 +72,7 @@ await connector.revoke(result.task_id)  # Отменяем задачу
 ```
 
 ### `BaseTaskPublisher(connector: BaseConnector)`
-Базовый фасад. Наследуйтесь от него и добавляйте свои методы.
+Базовый фасад, наследоваться нужно от него и добавлять свои методы.
 
 **Защищённый метод `_publish(queue, task_name, args=None, kwargs=None, countdown=None)` проксирует вызов в `connector.publish`.**
 
@@ -82,36 +82,4 @@ await connector.revoke(result.task_id)  # Отменяем задачу
 - `request_id` автоматически передаётся в `task_id` Celery (если указан).
 -  если `require_request_id=True`, задачи без `request_id` не уйдут в очередь.
 - `require_request_id=False` позволяет использовать коннектор без бизнес-привязки к `request_id`.
-
-## Расширяемость
-Библиотека не привязана к Celery. Коннектор реализует `Protocol` (`BaseConnector`), что означает, что можzj написать любую другую реализацию, и бизнес-код не изменится.
-
-Например, если завтра вы решите перейти с Celery на Kafka, вам нужно будет написать только один новый класс:
-
-```python
-# kafka_connector.py
-from task_publisher import PublishResult
-
-
-class KafkaConnector:
-    def __init__(self, producer):
-        self._producer = producer
-
-    async def publish(
-        self,
-        queue: str,
-        task_name: str,
-        args: list | None = None,
-        kwargs: dict | None = None,
-        countdown: int | None = None,
-    ) -> PublishResult:
-        # логика отправки в Kafka
-        # ...
-        return PublishResult(task_id="...", request_id="...")
-```
-И затем просто подставить его в фасад:
-```python
-connector = KafkaConnector(producer=kafka_producer)
-publisher = MyTaskPublisher(connector=connector)
-```
-Благодаря `typing.Protocol`, Python не потребует наследоваться от `BaseConnector`. Достаточно, чтобы у класса был метод `publish` с нужной сигнатурой.
+- библиотека не привязана к Celery. Коннектор реализует `Protocol` (`BaseConnector`), что означает, что можно написать любую другую реализацию, и бизнес-код не изменится.
