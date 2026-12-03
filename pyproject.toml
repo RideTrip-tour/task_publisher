@@ -5,7 +5,7 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "task_publisher"
 version = "0.1.0"
-description = "Общий коннектор."
+description = "Универсальная библиотека для публикации задач в очереди."
 readme = "README.md"
 requires-python = ">=3.12"
 license = {text = "MIT"}

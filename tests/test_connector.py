@@ -75,7 +75,6 @@ async def test_publish_works_without_request_id_if_not_required(mock_producer):
         args=[],
         kwargs={"user_id": 42},
         queue="auth",
-        task_id=None,
         countdown=None,
     )
 

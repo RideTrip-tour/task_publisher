@@ -56,15 +56,18 @@ class CeleryConnector:
         request_id = _get_request_id(args, kwargs)
         if self._require_request_id and not request_id:
             raise ValueError("request_id is required")
+
+        send_kwargs = {
+            "args": args,
+            "kwargs": kwargs,
+            "queue": queue,
+            "countdown": countdown,
+        }
+        if request_id:
+            send_kwargs["task_id"] = request_id
         try:
             result = await asyncio.to_thread(
-                self._producer.send_task,
-                task_name,
-                args=args,
-                kwargs=kwargs,
-                queue=queue,
-                task_id=request_id,
-                countdown=countdown,
+                self._producer.send_task, task_name, **send_kwargs
             )
             return PublishResult(task_id=str(result.id), request_id=request_id)
         except Exception:
