@@ -83,3 +83,38 @@ await connector.revoke(result.task_id)  # Отменяем задачу
 -  если `require_request_id=True`, задачи без `request_id` не уйдут в очередь.
 - `require_request_id=False` позволяет использовать коннектор без бизнес-привязки к `request_id`.
 - библиотека не привязана к Celery. Коннектор реализует `Protocol` (`BaseConnector`), что означает, что можно написать любую другую реализацию, и бизнес-код не изменится.
+
+## Базовые классы для тасок (`SyncDatabaseTask` / `AsyncDatabaseTask`)
+Библиотека предоставляет базовые классы для Celery-тасок, чтобы у всех сервисов были одинаковые настройки ретраев и логирование (`on_retry`, `on_failure`, `on_success`).
+
+### Использование SyncDatabaseTask (для синхронных сервисов)
+```python
+from task_publisher.base_tasks import SyncDatabaseTask
+from app.db.database import SessionLocal
+
+
+class GeneratePdfTask(SyncDatabaseTask):
+    name = "generate_tour_pdf"
+    session_factory = SessionLocal  # Передаем свою фабрику сессий
+    soft_time_limit = 25
+    time_limit = 30
+
+    def run_sync(self, db, request_data: dict):
+        # бизнес-логика
+        pass
+```
+
+### Использование AsyncDatabaseTask (для асинхронных сервисов)
+```python
+from task_publisher.base_tasks import AsyncDatabaseTask
+from app.db import AsyncSessionLocalCelery
+
+
+class SoftDeleteProfileTask(AsyncDatabaseTask):
+    name = "profile.soft_delete_profile"
+    session_factory = AsyncSessionLocalCelery  # Передаем свою фабрику сессий
+
+    async def run_async(self, db, user_id: int):
+        # бизнес-логика
+        pass
+```
