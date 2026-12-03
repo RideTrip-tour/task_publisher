@@ -24,4 +24,15 @@ package-dir = {"" = "src"}
 where = ["src"]
 
 [tool.setuptools.package-data]
-internal_middleware = ["py.typed"]
+task_publisher = ["py.typed"]
+
+[tool.mypy]
+python_version = "3.12"
+
+[[tool.mypy.overrides]]
+module = [
+    "celery.*",
+    "kombu.*",
+    "redis.*",
+]
+ignore_missing_imports = true
