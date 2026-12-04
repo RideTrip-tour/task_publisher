@@ -14,6 +14,7 @@ class BaseTaskPublisher:
         args: list | None = None,
         kwargs: dict | None = None,
         countdown: int | None = None,
+        request_id: str | None = None,
     ) -> PublishResult:
         return await self._connector.publish(
             queue=queue,
@@ -21,4 +22,5 @@ class BaseTaskPublisher:
             args=args,
             kwargs=kwargs,
             countdown=countdown,
+            request_id=request_id,
         )

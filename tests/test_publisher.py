@@ -37,6 +37,7 @@ async def test_base_publisher_delegates_to_connector(mock_connector):
         args=None,
         kwargs={"request_id": "req-1"},
         countdown=None,
+        request_id=None,
     )
 
 
@@ -62,4 +63,5 @@ async def test_child_publisher_can_add_custom_methods(mock_connector):
         args=None,
         kwargs={"request_data": {"user_id": 42}},
         countdown=None,
+        request_id=None,
     )

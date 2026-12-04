@@ -1,9 +1,14 @@
+import asyncio
 import logging
+from collections.abc import Callable
+from typing import ClassVar
 
 from celery import Task
 from redis.exceptions import ConnectionError as RedisConnectionError
 from redis.exceptions import TimeoutError as RedisTimeoutError
 from sqlalchemy.exc import OperationalError
+from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.orm import Session
 
 logger = logging.getLogger(__name__)
 
@@ -50,10 +55,9 @@ class BaseDatabaseTask(Task):
 class AsyncDatabaseTask(BaseDatabaseTask):
     """Для async-стека."""
 
-    session_factory = None
+    session_factory: ClassVar[Callable[[], AsyncSession] | None] = None
 
     def run(self, *args, **kwargs):
-        import asyncio
 
         return asyncio.run(self._execute(*args, **kwargs))
 
@@ -70,7 +74,7 @@ class AsyncDatabaseTask(BaseDatabaseTask):
 class SyncDatabaseTask(BaseDatabaseTask):
     """Для sync-стека."""
 
-    session_factory = None
+    session_factory: ClassVar[Callable[[], Session] | None] = None
 
     def run(self, *args, **kwargs):
         if not self.session_factory:

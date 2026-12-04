@@ -28,7 +28,8 @@ class MyTaskPublisher(BaseTaskPublisher):
         return await self._publish(
             queue="pdf",
             task_name="generate_pdf",
-            kwargs={"request_id": request_id, "payload": payload},
+            kwargs={"request_data": {"payload": payload}},
+            request_id=request_id,  # не обязательный параметр
         )
 
 
@@ -58,6 +59,7 @@ print(result.request_id)  # abc-123
 - `args` — позиционные аргументы.
 - `kwargs` — именованные аргументы.
 - `countdown` — задержка перед выполнением (секунды).
+- `request_id` — бизнес-идентификатор (если передан, используется как `task_id` Celery).
 
 Возвращает `PublishResult(task_id, request_id).`
 
@@ -74,7 +76,7 @@ await connector.revoke(result.task_id)  # Отменяем задачу
 ### `BaseTaskPublisher(connector: BaseConnector)`
 Базовый фасад, наследоваться нужно от него и добавлять свои методы.
 
-**Защищённый метод `_publish(queue, task_name, args=None, kwargs=None, countdown=None)` проксирует вызов в `connector.publish`.**
+**Защищённый метод `_publish(queue, task_name, args=None, kwargs=None, countdown=None, request_id=None)` проксирует вызов в `connector.publish`.**
 
 **Защищённый метод `_revoke(task_id: str)` проксирует вызов в `connector.revoke`.**
 
