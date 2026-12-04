@@ -1,4 +1,4 @@
 pydantic>=2.14.4
 celery>=5.6.0
 redis>=6.1.0
-sqlalchemy>=2.0.25
+sqlalchemy[asyncio]>=2.0.25
