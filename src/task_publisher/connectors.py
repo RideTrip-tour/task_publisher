@@ -1,5 +1,6 @@
 import asyncio
 import logging
+from collections.abc import Callable
 from typing import Protocol
 
 from celery import Celery
@@ -30,9 +31,15 @@ class BaseConnector(Protocol):
 
 
 class CeleryConnector:
-    def __init__(self, producer: Celery, require_request_id: bool = False):
+    def __init__(
+        self,
+        producer: Celery,
+        require_request_id: bool = False,
+        clean_kwargs: Callable[[dict], dict] | None = None,
+    ):
         self._producer = producer
         self._require_request_id = require_request_id
+        self._clean_kwargs = clean_kwargs
 
     async def publish(
         self,
@@ -49,14 +56,15 @@ class CeleryConnector:
         if self._require_request_id and not request_id:
             raise ValueError("request_id is required")
 
+        if self._clean_kwargs:
+            kwargs = self._clean_kwargs(kwargs)
+
         send_kwargs = {
             "args": args,
             "kwargs": kwargs,
             "queue": queue,
             "countdown": countdown,
         }
-        if request_id:
-            send_kwargs["task_id"] = request_id
         try:
             result = await asyncio.to_thread(
                 self._producer.send_task, task_name, **send_kwargs

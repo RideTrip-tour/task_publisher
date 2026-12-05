@@ -28,7 +28,7 @@ class MyTaskPublisher(BaseTaskPublisher):
         return await self._publish(
             queue="pdf",
             task_name="generate_pdf",
-            kwargs={"request_data": {"payload": payload}},
+            kwargs={"request_id": request_id, "request_data": request_data},
             request_id=request_id,  # не обязательный параметр
         )
 
@@ -41,17 +41,17 @@ result = await publisher.generate_pdf(
     request_id="abc-123",
     payload={"route": {"from_place": "Moscow"}},
 )
-print(result.task_id)  # abc-123
+print(result.task_id)  # Celery UUID
 print(result.request_id)  # abc-123
 ```
-если не передавать `request_id`, Celery сам сгенерирует `task_id`
 
 ## API
-### `CeleryConnector(producer: Celery, require_request_id: bool = False)`
+### `CeleryConnector(producer: Celery, require_request_id: bool = False, clean_kwargs: Callable[[dict], dict] | None = None)`
 
 Реализация транспорта для публикации задач в Celery.
 - **`producer`** — экземпляр Celery.
-- **`require_request_id`** — если `True`, коннектор выбрасывает `ValueError`, когда в `args/kwargs` нет `request_id`.
+- **`require_request_id`** — если `True`, коннектор выбрасывает `ValueError`, когда `request_id` не передан явно.
+- **`clean_kwargs`** — опциональная функция для модификации `kwargs` перед отправкой в Celery. Принимает словарь и возвращает словарь. Если не передана, аргументы уходят в Celery без изменений.
 
 **Метод `publish(queue, task_name, args=None, kwargs=None, countdown=None) -> PublishResult`**
 - `queue` — имя очереди Celery.
@@ -80,13 +80,7 @@ await connector.revoke(result.task_id)  # Отменяем задачу
 
 **Защищённый метод `_revoke(task_id: str)` проксирует вызов в `connector.revoke`.**
 
-## Особенности
-- `request_id` автоматически передаётся в `task_id` Celery (если указан).
--  если `require_request_id=True`, задачи без `request_id` не уйдут в очередь.
-- `require_request_id=False` позволяет использовать коннектор без бизнес-привязки к `request_id`.
-- библиотека не привязана к Celery. Коннектор реализует `Protocol` (`BaseConnector`), что означает, что можно написать любую другую реализацию, и бизнес-код не изменится.
-
-## Базовые классы для тасок (`SyncDatabaseTask` / `AsyncDatabaseTask`)
+### Базовые классы для тасок (`SyncDatabaseTask` / `AsyncDatabaseTask`)
 Библиотека предоставляет базовые классы для Celery-тасок, чтобы у всех сервисов были одинаковые настройки ретраев и логирование (`on_retry`, `on_failure`, `on_success`).
 
 ### Использование SyncDatabaseTask (для синхронных сервисов)
@@ -119,4 +113,68 @@ class SoftDeleteProfileTask(AsyncDatabaseTask):
     async def run_async(self, db, user_id: int):
         # бизнес-логика
         pass
+```
+
+## Особенности
+- `request_id` автоматически передаётся в `task_id` Celery (если указан).
+-  если `require_request_id=True`, задачи без `request_id` не уйдут в очередь.
+- `require_request_id=False` позволяет использовать коннектор без бизнес-привязки к `request_id`.
+- библиотека не привязана к Celery. Коннектор реализует `Protocol` (`BaseConnector`), что означает, что можно написать любую другую реализацию, и бизнес-код не изменится.
+
+## Гибкость с `clean_kwargs`
+
+Если конкретному сервису нужно модифицировать аргументы перед отправкой (например, добавить `task_id` внутрь `request_data` для каких-то специфичных нужд воркера), он может передать функцию при инициализации коннектора:
+
+```python
+def my_clean_kwargs(kwargs: dict) -> dict:
+    # Пример: добавляем что-то в request_data
+    if "request_data" in kwargs:
+        kwargs["request_data"]["custom_field"] = "value"
+    return kwargs
+
+
+celery_connector = CeleryConnector(
+    producer=celery_app,
+    require_request_id=True,
+    clean_kwargs=my_clean_kwargs,  # Передаем функцию
+)
+```
+## Мониторинг задач
+Библиотека предоставляет удобные функции для получения информации о том, что сейчас происходит в Celery. Они возвращают словари с тремя ключами:
+- **active** — задачи, выполняющиеся прямо сейчас.
+- **reserved** — задачи, которые воркер уже забрал, но еще не начал выполнять.
+- **scheduled** — отложенные задачи (с countdown или eta).
+
+### Синхронная версия (для скриптов, CLI и Celery-тасок)
+````python
+import json
+
+from task_publisher import get_task_status_sync
+from app.broker.worker import celery_app
+
+
+def check_queue():
+    status = get_task_status_sync(celery_app, timeout=1.0)
+
+    print(f"Active: {status['active']}")
+    print(f"Reserved: {status['reserved']}")
+
+
+if __name__ == "__main__":
+    check_queue()
+````
+
+### Асинхронная версия (для FastAPI)
+```python
+from fastapi import APIRouter
+from task_publisher import get_celery_task_status_async
+from app.broker.worker import celery_app
+
+router = APIRouter()
+
+
+@router.get("/system/tasks")
+async def get_tasks_status():
+    """Показывает активные, зарезервированные и отложенные задачи Celery."""
+    return await get_celery_task_status_async(celery_app)
 ```

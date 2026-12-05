@@ -39,7 +39,6 @@ async def test_publish_success_with_request_id(mock_producer):
         args=[],
         kwargs={"request_data": {"request_id": "req-1", "payload": {}}},
         queue="pdf",
-        task_id="req-1",
         countdown=None,
     )
 
