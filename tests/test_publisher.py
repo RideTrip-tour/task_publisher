@@ -1,6 +1,6 @@
 import sys
 from pathlib import Path
-from unittest.mock import AsyncMock
+from unittest.mock import AsyncMock, MagicMock
 
 import pytest
 
@@ -65,3 +65,15 @@ async def test_child_publisher_can_add_custom_methods(mock_connector):
         countdown=None,
         request_id=None,
     )
+
+
+def test_get_task_status_delegates_to_connector():
+    status = {"task_id": "task-123", "state": "SUCCESS"}
+    connector = MagicMock()
+    connector.get_task_status.return_value = status
+    publisher = BaseTaskPublisher(connector=connector)
+
+    result = publisher.get_task_status("task-123")
+
+    assert result is status
+    connector.get_task_status.assert_called_once_with("task-123")

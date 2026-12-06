@@ -4,6 +4,7 @@ from collections.abc import Callable
 from typing import Protocol
 
 from celery import Celery
+from celery.result import AsyncResult
 from pydantic import BaseModel, ConfigDict
 
 logger = logging.getLogger(__name__)
@@ -28,6 +29,8 @@ class BaseConnector(Protocol):
     ) -> PublishResult: ...
 
     async def revoke(self, task_id: str) -> None: ...
+
+    def get_task_status(self, task_id: str) -> dict: ...
 
 
 class CeleryConnector:
@@ -91,3 +94,13 @@ class CeleryConnector:
                 task_id,
             )
             raise
+
+    def get_task_status(self, task_id: str) -> dict:
+        result = AsyncResult(task_id, app=self._producer)
+        return {
+            "task_id": task_id,
+            "state": result.state,
+            "ready": result.ready(),
+            "successful": result.successful() if result.ready() else None,
+            "result": result.result if result.ready() else None,
+        }

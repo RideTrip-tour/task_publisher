@@ -10,6 +10,7 @@ if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
 from src.task_publisher import CeleryConnector, PublishResult
+from src.task_publisher import connectors as connector_module
 
 
 @pytest.fixture
@@ -112,3 +113,47 @@ async def test_publish_propagates_send_task_exception(mock_producer):
             args=[{"request_id": "req-1"}],
             request_id="req-1",
         )
+
+
+def test_get_task_status_returns_ready_result(mock_producer, monkeypatch):
+    celery_result = MagicMock()
+    celery_result.state = "SUCCESS"
+    celery_result.ready.return_value = True
+    celery_result.successful.return_value = True
+    celery_result.result = {"status": "completed"}
+    async_result = MagicMock(return_value=celery_result)
+    monkeypatch.setattr(connector_module, "AsyncResult", async_result)
+
+    connector = CeleryConnector(producer=mock_producer)
+    result = connector.get_task_status("task-123")
+
+    assert result == {
+        "task_id": "task-123",
+        "state": "SUCCESS",
+        "ready": True,
+        "successful": True,
+        "result": {"status": "completed"},
+    }
+    async_result.assert_called_once_with("task-123", app=mock_producer)
+    celery_result.successful.assert_called_once_with()
+
+
+def test_get_task_status_omits_outcome_for_pending_task(mock_producer, monkeypatch):
+    celery_result = MagicMock()
+    celery_result.state = "PENDING"
+    celery_result.ready.return_value = False
+    async_result = MagicMock(return_value=celery_result)
+    monkeypatch.setattr(connector_module, "AsyncResult", async_result)
+
+    connector = CeleryConnector(producer=mock_producer)
+    result = connector.get_task_status("task-123")
+
+    assert result == {
+        "task_id": "task-123",
+        "state": "PENDING",
+        "ready": False,
+        "successful": None,
+        "result": None,
+    }
+    celery_result.successful.assert_not_called()
+    assert "result" not in celery_result.method_calls

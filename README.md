@@ -73,6 +73,47 @@ result = await publisher.generate_pdf(request_id="abc-123", payload={...})
 await connector.revoke(result.task_id)  # Отменяем задачу
 ```
 
+**Метод `get_task_status(task_id: str) -> dict`**
+
+Возвращает **технический статус** задачи из Celery Result Backend (Redis db=1). Используется для мониторинга и отладки.
+
+**Возможные статусы (`state`):**
+- `PENDING` — задача ждет выполнения (или такого `task_id` не существует).
+- `STARTED` — задача начала выполняться.
+- `RETRY` — задача будет перезапущена.
+- `FAILURE` — задача упала с ошибкой.
+- `SUCCESS` — задача выполнена успешно.
+
+**Возвращает словарь:**
+```python
+{
+    "task_id": "b70e4ac0-3b2e-4469-bf85-f4502c10ea91",
+    "state": "SUCCESS",
+    "ready": True,
+    "successful": True,
+    "result": {"status": "completed", "request_id": "req-1"},
+}
+```
+Пример использования (синхронный код):
+```python
+from task_publisher import CeleryConnector
+
+connector = CeleryConnector(producer=celery_app)
+status = connector.get_task_status("b70e4ac0-3b2e-4469-bf85-f4502c10ea91")
+print(status["state"])  # "SUCCESS"
+```
+Пример использования (FastAPI, async-ручка):
+```python
+import asyncio
+from fastapi import APIRouter
+
+
+@router.get("/tasks/{task_id}")
+async def get_task_status(task_id: str):
+    status = await asyncio.to_thread(celery_connector.get_task_status, task_id)
+    return status
+```
+
 ### `BaseTaskPublisher(connector: BaseConnector)`
 Базовый фасад, наследоваться нужно от него и добавлять свои методы.
 

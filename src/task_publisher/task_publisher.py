@@ -24,3 +24,6 @@ class BaseTaskPublisher:
             countdown=countdown,
             request_id=request_id,
         )
+
+    def get_task_status(self, task_id: str) -> dict:
+        return self._connector.get_task_status(task_id)
