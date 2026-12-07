@@ -1,0 +1,38 @@
+[build-system]
+requires = ["setuptools>=61.0", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "task_publisher"
+version = "0.1.0"
+description = "Универсальная библиотека для публикации задач в очереди."
+readme = "README.md"
+requires-python = ">=3.12"
+license = {text = "MIT"}
+
+dependencies = [
+    "pydantic>=2.14.4", "celery>=5.6.0", "redis>=6.1.0", "sqlalchemy[asyncio]>=2.0.25"
+]
+
+[project.urls]
+"Homepage" = "https://github.com/RideTrip-tour/task_publisher.git"
+
+[tool.setuptools]
+package-dir = {"" = "src"}
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.setuptools.package-data]
+task_publisher = ["py.typed"]
+
+[tool.mypy]
+python_version = "3.12"
+
+[[tool.mypy.overrides]]
+module = [
+    "celery.*",
+    "kombu.*",
+    "redis.*",
+]
+ignore_missing_imports = true
